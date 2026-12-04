@@ -1,16 +1,9 @@
-#![allow(dead_code)]
-
 use std::ops::{Add, Mul, Neg, Sub};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Vec3f(pub f32, pub f32, pub f32);
 
 impl Vec3f {
-    #[inline]
-    pub fn new(x: f32, y: f32, z: f32) -> Self {
-        Vec3f(x, y, z)
-    }
-
     #[inline]
     pub fn dot(&self, other: &Self) -> f32 {
         self.0 * other.0 + self.1 * other.1 + self.2 * other.2
@@ -29,15 +22,6 @@ impl Vec3f {
     #[inline]
     pub fn magnitude_squared(&self) -> f32 {
         self.dot(self)
-    }
-
-    pub fn normalized(&self) -> Option<Self> {
-        let len = self.length();
-        if len == 0.0 {
-            None
-        } else {
-            Some(self.multiply_scalar(1.0 / len))
-        }
     }
 
     pub fn normalize(&self) -> Self {
@@ -61,11 +45,6 @@ impl Vec3f {
     #[inline]
     pub fn multiply_scalar(&self, scalar: f32) -> Self {
         Vec3f(self.0 * scalar, self.1 * scalar, self.2 * scalar)
-    }
-
-    #[inline]
-    pub fn multiply(&self, other: &Self) -> Self {
-        Vec3f(self.0 * other.0, self.1 * other.1, self.2 * other.2)
     }
 
     #[inline]
@@ -171,7 +150,6 @@ mod tests {
     fn test_normalize() {
         let v = Vec3f(3.0, 0.0, 0.0);
         assert_eq!(v.normalize(), Vec3f(1.0, 0.0, 0.0));
-        assert_eq!(v.normalized(), Some(Vec3f(1.0, 0.0, 0.0)));
     }
 
     #[test]
