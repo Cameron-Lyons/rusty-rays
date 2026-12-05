@@ -1,15 +1,15 @@
 # rusty-rays
 
-A CPU ray tracer written in Rust. Renders 3D scenes with reflection, refraction, shadows, and a checkerboard floor plane. Outputs images in PPM format.
+rusty-rays is a CPU ray tracer written in Rust. It renders 3D scenes with reflection, refraction, shadows, and a checkerboard floor plane. It saves the image as a PNG by default.
 
 ## Features
 
 - Phong lighting model with diffuse and specular components
-- Recursive reflection and refraction (up to depth 4)
-- Shadow casting from multiple light sources
-- Predefined materials: ivory, glass, red rubber, mirror, metal, gold, marble, velvet, and more
-- Shape primitives: sphere, cube, cone, cylinder, pyramid, ovoid, torus, and rectangular prism
-- Quartic/cubic/quadratic equation solvers for analytic ray-shape intersections
+- Recursive reflection and refraction to a default depth of 4, set with `--max-depth`
+- Soft shadows from multiple spherical lights, with 8 shadow samples per light by default
+- Predefined materials: ivory, glass, red rubber, mirror, metal, gold, and Corten steel
+- Shapes: sphere, cube, cone, cylinder, and checkerboard floor
+- A bounding volume hierarchy, so each ray only tests the shapes whose bounding boxes it hits
 - Parallel rendering with [rayon](https://github.com/rayon-rs/rayon)
 
 ## Usage
@@ -18,7 +18,7 @@ A CPU ray tracer written in Rust. Renders 3D scenes with reflection, refraction,
 cargo run
 ```
 
-This renders the default scene (1024x768) to `out.ppm`.
+This renders the default scene at 1024x768 and saves it to `out.png`. `cargo run -- --help` lists the options for image size, sampling, camera, and output path.
 
 ## Building
 
@@ -32,14 +32,15 @@ cargo build --release
 cargo test
 ```
 
-## Project Structure
+## Project structure
 
 ```
 src/
-  main.rs      - scene setup, rendering loop, PPM output
+  main.rs      - command-line options, scene setup, rendering loop, image output
   vec3.rs      - 3D vector type with arithmetic operations
-  shapes.rs    - ray-intersectable shape primitives
+  shapes.rs    - ray-intersectable shapes
+  bvh.rs       - bounding boxes and the bounding volume hierarchy
   light.rs     - lighting, reflection, refraction, shadow casting
-  material.rs  - material definitions (albedo, color, specularity, refraction)
+  material.rs  - material properties and the predefined materials
   quartic.rs   - polynomial equation solvers
 ```
