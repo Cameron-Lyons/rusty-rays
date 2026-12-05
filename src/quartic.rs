@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 const EPSILON: f32 = 1e-12;
 
 pub fn solve_quartic(coeffs: &[f32; 5]) -> Vec<f32> {

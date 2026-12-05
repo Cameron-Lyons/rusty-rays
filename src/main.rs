@@ -9,7 +9,6 @@ use rayon::prelude::*;
 mod bvh;
 mod light;
 mod material;
-mod quartic;
 mod shapes;
 mod vec3;
 
