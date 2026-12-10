@@ -42,5 +42,4 @@ src/
   bvh.rs       - bounding boxes and the bounding volume hierarchy
   light.rs     - lighting, reflection, refraction, shadow casting
   material.rs  - material properties and the predefined materials
-  quartic.rs   - polynomial equation solvers
 ```

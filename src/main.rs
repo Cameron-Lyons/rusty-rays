@@ -225,3 +225,48 @@ fn main() {
     img.save(&args.output).expect("Failed to save image");
     eprintln!("Rendered to {}", args.output.display());
 }
+
+#[cfg(test)]
+mod hygiene {
+    use std::fs;
+    use std::path::Path;
+
+    /// Every `src/*.rs` file except `main.rs` must be declared with `mod name;`
+    /// in `src/main.rs`. Orphan files are invisible to `cargo test`/`clippy`.
+    #[test]
+    fn every_src_rs_file_is_declared_as_a_module() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let src_dir = manifest_dir.join("src");
+        let main_rs = fs::read_to_string(src_dir.join("main.rs"))
+            .expect("read src/main.rs from the crate root");
+
+        let mut orphans = Vec::new();
+        for entry in fs::read_dir(&src_dir).expect("read src/") {
+            let entry = entry.expect("read src/ entry");
+            let path = entry.path();
+            if path.extension().and_then(|ext| ext.to_str()) != Some("rs") {
+                continue;
+            }
+            let name = path
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .expect("utf-8 module name");
+            if name == "main" {
+                continue;
+            }
+            let declaration = format!("mod {name};");
+            if !main_rs.lines().any(|line| line.trim() == declaration) {
+                orphans.push(format!(
+                    "{rel}: not declared in src/main.rs — add `{declaration}` or delete the file",
+                    rel = path.strip_prefix(manifest_dir).unwrap_or(&path).display()
+                ));
+            }
+        }
+
+        assert!(
+            orphans.is_empty(),
+            "orphaned source files (left behind when a module was removed from the crate root):\n{}",
+            orphans.join("\n")
+        );
+    }
+}
