@@ -269,4 +269,31 @@ mod hygiene {
             orphans.join("\n")
         );
     }
+
+    /// Tracked files must not match `.gitignore`. Ignoring a path does not
+    /// untrack it; `git rm --cached <path>` is required.
+    #[test]
+    fn no_tracked_files_match_gitignore() {
+        let output = std::process::Command::new("git")
+            .args(["ls-files", "-ci", "--exclude-standard"])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .expect("run git ls-files -ci --exclude-standard");
+        assert!(
+            output.status.success(),
+            "git ls-files failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let tracked_ignored = String::from_utf8_lossy(&output.stdout);
+        let paths: Vec<&str> = tracked_ignored
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .collect();
+        assert!(
+            paths.is_empty(),
+            "tracked files still match .gitignore (ignoring a path does not untrack it — run `git rm --cached <path>`):\n{}",
+            paths.join("\n")
+        );
+    }
 }
