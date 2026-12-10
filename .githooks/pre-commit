@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+echo "Checking for tracked files that match .gitignore..."
+tracked_ignored="$(git ls-files -ci --exclude-standard || true)"
+if [[ -n "${tracked_ignored}" ]]; then
+  echo "tracked files still match .gitignore (run \`git rm --cached <path>\`):" >&2
+  echo "${tracked_ignored}" >&2
+  exit 1
+fi
+
 echo "Running cargo fmt (check)..."
 cargo fmt --all -- --check
 
