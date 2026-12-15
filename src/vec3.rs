@@ -15,11 +15,6 @@ impl Vec3f {
     }
 
     #[inline]
-    pub fn norm(&self) -> f32 {
-        self.length()
-    }
-
-    #[inline]
     pub fn magnitude_squared(&self) -> f32 {
         self.dot(self)
     }
@@ -29,7 +24,7 @@ impl Vec3f {
         if len == 0.0 {
             *self
         } else {
-            self.multiply_scalar(1.0 / len)
+            *self * (1.0 / len)
         }
     }
 
@@ -40,26 +35,6 @@ impl Vec3f {
             self.2 * other.0 - self.0 * other.2,
             self.0 * other.1 - self.1 * other.0,
         )
-    }
-
-    #[inline]
-    pub fn multiply_scalar(&self, scalar: f32) -> Self {
-        Vec3f(self.0 * scalar, self.1 * scalar, self.2 * scalar)
-    }
-
-    #[inline]
-    pub fn subtract(&self, other: &Self) -> Self {
-        Vec3f(self.0 - other.0, self.1 - other.1, self.2 - other.2)
-    }
-
-    #[inline]
-    pub fn negate(&self) -> Self {
-        Vec3f(-self.0, -self.1, -self.2)
-    }
-
-    #[inline]
-    pub fn add_ref(&self, other: &Self) -> Self {
-        Vec3f(self.0 + other.0, self.1 + other.1, self.2 + other.2)
     }
 }
 
@@ -86,7 +61,7 @@ impl Mul<f32> for Vec3f {
 
     #[inline]
     fn mul(self, scalar: f32) -> Self {
-        self.multiply_scalar(scalar)
+        Vec3f(self.0 * scalar, self.1 * scalar, self.2 * scalar)
     }
 }
 
@@ -111,17 +86,9 @@ mod tests {
     }
 
     #[test]
-    fn test_add_ref() {
-        let a = Vec3f(1.0, 2.0, 3.0);
-        let b = Vec3f(4.0, 5.0, 6.0);
-        assert_eq!(a.add_ref(&b), Vec3f(5.0, 7.0, 9.0));
-    }
-
-    #[test]
     fn test_subtract() {
         let a = Vec3f(4.0, 5.0, 6.0);
         let b = Vec3f(1.0, 2.0, 3.0);
-        assert_eq!(a.subtract(&b), Vec3f(3.0, 3.0, 3.0));
         assert_eq!(a - b, Vec3f(3.0, 3.0, 3.0));
     }
 
@@ -143,7 +110,6 @@ mod tests {
     fn test_length() {
         let v = Vec3f(3.0, 4.0, 0.0);
         assert_eq!(v.length(), 5.0);
-        assert_eq!(v.norm(), 5.0);
     }
 
     #[test]
@@ -155,14 +121,12 @@ mod tests {
     #[test]
     fn test_negate() {
         let v = Vec3f(1.0, -2.0, 3.0);
-        assert_eq!(v.negate(), Vec3f(-1.0, 2.0, -3.0));
         assert_eq!(-v, Vec3f(-1.0, 2.0, -3.0));
     }
 
     #[test]
     fn test_multiply_scalar() {
         let v = Vec3f(1.0, 2.0, 3.0);
-        assert_eq!(v.multiply_scalar(2.0), Vec3f(2.0, 4.0, 6.0));
         assert_eq!(v * 2.0, Vec3f(2.0, 4.0, 6.0));
     }
 

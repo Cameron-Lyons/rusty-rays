@@ -33,7 +33,7 @@ impl Sphere {
 
 impl Shape for Sphere {
     fn ray_intersect(&self, orig: &Vec3f, dir: &Vec3f) -> Option<HitRecord> {
-        let l = self.center.subtract(orig);
+        let l = self.center - *orig;
         let tca = l.dot(dir);
         let d2 = l.magnitude_squared() - tca * tca;
         let r2 = self.radius * self.radius;
@@ -49,8 +49,8 @@ impl Shape for Sphere {
         if t0 < 0.0 {
             return None;
         }
-        let point = orig.add_ref(&dir.multiply_scalar(t0));
-        let normal = point.subtract(&self.center).normalize();
+        let point = *orig + *dir * t0;
+        let normal = (point - self.center).normalize();
         Some(HitRecord {
             t: t0,
             point,
@@ -61,7 +61,7 @@ impl Shape for Sphere {
 
     fn bounding_box(&self) -> Aabb {
         let r = Vec3f(self.radius, self.radius, self.radius);
-        Aabb::new(self.center.subtract(&r), self.center.add_ref(&r))
+        Aabb::new(self.center - r, self.center + r)
     }
 }
 
@@ -79,26 +79,11 @@ impl Cube {
             material,
         }
     }
-
-    fn half_side(&self) -> f32 {
-        self.side_length / 2.0
-    }
-
-    fn min(&self) -> Vec3f {
-        let h = self.half_side();
-        Vec3f(self.center.0 - h, self.center.1 - h, self.center.2 - h)
-    }
-
-    fn max(&self) -> Vec3f {
-        let h = self.half_side();
-        Vec3f(self.center.0 + h, self.center.1 + h, self.center.2 + h)
-    }
 }
 
 impl Shape for Cube {
     fn ray_intersect(&self, orig: &Vec3f, dir: &Vec3f) -> Option<HitRecord> {
-        let min = self.min();
-        let max = self.max();
+        let Aabb { min, max } = self.bounding_box();
 
         let t1 = (min.0 - orig.0) / dir.0;
         let t2 = (max.0 - orig.0) / dir.0;
@@ -115,7 +100,7 @@ impl Shape for Cube {
         }
 
         let t = if tmin < 0.0 { tmax } else { tmin };
-        let point = orig.add_ref(&dir.multiply_scalar(t));
+        let point = *orig + *dir * t;
         let normal = aabb_normal(&point, &min, &max);
         Some(HitRecord {
             t,
@@ -126,7 +111,9 @@ impl Shape for Cube {
     }
 
     fn bounding_box(&self) -> Aabb {
-        Aabb::new(self.min(), self.max())
+        let h = self.side_length / 2.0;
+        let offset = Vec3f(h, h, h);
+        Aabb::new(self.center - offset, self.center + offset)
     }
 }
 
@@ -160,31 +147,17 @@ impl Shape for Cone {
             + (orig.2 - self.apex.2) * (orig.2 - self.apex.2)
             - k * k * (orig.1 - self.apex.1) * (orig.1 - self.apex.1);
 
-        let discriminant = b * b - 4.0 * a * c;
-        if discriminant < 0.0 {
-            return None;
-        }
+        let t = solve_bounded_quadratic(
+            a,
+            b,
+            c,
+            orig.1,
+            dir.1,
+            self.apex.1,
+            self.apex.1 + self.height,
+        )?;
 
-        let sqrt_disc = discriminant.sqrt();
-        let t0 = (-b - sqrt_disc) / (2.0 * a);
-        let t1 = (-b + sqrt_disc) / (2.0 * a);
-
-        let y0 = orig.1 + t0 * dir.1;
-        let y1 = orig.1 + t1 * dir.1;
-        let valid_t0 = t0 > 0.0 && y0 >= self.apex.1 && y0 <= self.apex.1 + self.height;
-        let valid_t1 = t1 > 0.0 && y1 >= self.apex.1 && y1 <= self.apex.1 + self.height;
-
-        let t = if valid_t0 && valid_t1 {
-            t0.min(t1)
-        } else if valid_t0 {
-            t0
-        } else if valid_t1 {
-            t1
-        } else {
-            return None;
-        };
-
-        let point = orig.add_ref(&dir.multiply_scalar(t));
+        let point = *orig + *dir * t;
         let dx = point.0 - self.apex.0;
         let dy = point.1 - self.apex.1;
         let dz = point.2 - self.apex.2;
@@ -239,33 +212,17 @@ impl Shape for Cylinder {
         let c = (orig.0 - self.base_center.0).powi(2) + (orig.2 - self.base_center.2).powi(2)
             - self.radius * self.radius;
 
-        let discriminant = b * b - 4.0 * a * c;
-        if discriminant < 0.0 {
-            return None;
-        }
+        let t = solve_bounded_quadratic(
+            a,
+            b,
+            c,
+            orig.1,
+            dir.1,
+            self.base_center.1,
+            self.base_center.1 + self.height,
+        )?;
 
-        let sqrt_disc = discriminant.sqrt();
-        let t0 = (-b - sqrt_disc) / (2.0 * a);
-        let t1 = (-b + sqrt_disc) / (2.0 * a);
-
-        let y0 = orig.1 + t0 * dir.1;
-        let y1 = orig.1 + t1 * dir.1;
-        let valid_t0 =
-            t0 > 0.0 && y0 >= self.base_center.1 && y0 <= self.base_center.1 + self.height;
-        let valid_t1 =
-            t1 > 0.0 && y1 >= self.base_center.1 && y1 <= self.base_center.1 + self.height;
-
-        let t = if valid_t0 && valid_t1 {
-            t0.min(t1)
-        } else if valid_t0 {
-            t0
-        } else if valid_t1 {
-            t1
-        } else {
-            return None;
-        };
-
-        let point = orig.add_ref(&dir.multiply_scalar(t));
+        let point = *orig + *dir * t;
         let normal = Vec3f(
             point.0 - self.base_center.0,
             0.0,
@@ -321,7 +278,7 @@ impl Shape for CheckerFloor {
         if t < 1e-3 {
             return None;
         }
-        let point = orig.add_ref(&dir.multiply_scalar(t));
+        let point = *orig + *dir * t;
         if point.0 < self.x_range.0
             || point.0 > self.x_range.1
             || point.2 < self.z_range.0
@@ -352,6 +309,36 @@ impl Shape for CheckerFloor {
             Vec3f(self.x_range.0, self.y - 0.01, self.z_range.0),
             Vec3f(self.x_range.1, self.y + 0.01, self.z_range.1),
         )
+    }
+}
+
+fn solve_bounded_quadratic(
+    a: f32,
+    b: f32,
+    c: f32,
+    orig_y: f32,
+    dir_y: f32,
+    y_min: f32,
+    y_max: f32,
+) -> Option<f32> {
+    let discriminant = b * b - 4.0 * a * c;
+    if discriminant < 0.0 {
+        return None;
+    }
+
+    let sqrt_disc = discriminant.sqrt();
+    let t0 = (-b - sqrt_disc) / (2.0 * a);
+    let t1 = (-b + sqrt_disc) / (2.0 * a);
+    let is_valid = |t: f32| {
+        let y = orig_y + t * dir_y;
+        t > 0.0 && y >= y_min && y <= y_max
+    };
+
+    match (is_valid(t0), is_valid(t1)) {
+        (true, true) => Some(t0.min(t1)),
+        (true, false) => Some(t0),
+        (false, true) => Some(t1),
+        (false, false) => None,
     }
 }
 

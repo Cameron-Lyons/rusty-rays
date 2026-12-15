@@ -26,22 +26,29 @@ fn schlick_fresnel(cos_theta: f32, refractive_index: f32) -> f32 {
     r0 + (1.0 - r0) * (1.0 - cos_theta).powi(5)
 }
 
+fn offset_origin(point: Vec3f, normal: Vec3f, dir: Vec3f) -> Vec3f {
+    if dir.dot(&normal) < 0.0 {
+        point - normal * 1e-3
+    } else {
+        point + normal * 1e-3
+    }
+}
+
 pub fn reflect(i: &Vec3f, n: &Vec3f) -> Vec3f {
-    i.subtract(&n.multiply_scalar(2.0 * i.dot(n)))
+    *i - *n * (2.0 * i.dot(n))
 }
 
 pub fn refract(i: &Vec3f, n: &Vec3f, eta_t: f32, eta_i: f32) -> Vec3f {
     let cosi = -i.dot(n).clamp(-1.0, 1.0);
     if cosi < 0.0 {
-        return refract(i, &n.negate(), eta_i, eta_t);
+        return refract(i, &(-*n), eta_i, eta_t);
     }
     let eta = eta_i / eta_t;
     let k = 1.0 - eta * eta * (1.0 - cosi * cosi);
     if k < 0.0 {
         Vec3f(1.0, 0.0, 0.0)
     } else {
-        i.multiply_scalar(eta)
-            .add_ref(&n.multiply_scalar(eta * cosi - k.sqrt()))
+        *i * eta + *n * (eta * cosi - k.sqrt())
     }
 }
 
@@ -69,16 +76,8 @@ pub fn cast_ray(
     let reflect_dir = reflect(dir, &n).normalize();
     let refract_dir = refract(dir, &n, material.refractive_index, 1.0).normalize();
 
-    let reflect_orig = if reflect_dir.dot(&n) < 0.0 {
-        point.subtract(&n.multiply_scalar(1e-3))
-    } else {
-        point.add_ref(&n.multiply_scalar(1e-3))
-    };
-    let refract_orig = if refract_dir.dot(&n) < 0.0 {
-        point.subtract(&n.multiply_scalar(1e-3))
-    } else {
-        point.add_ref(&n.multiply_scalar(1e-3))
-    };
+    let reflect_orig = offset_origin(point, n, reflect_dir);
+    let refract_orig = offset_origin(point, n, refract_dir);
 
     let reflect_color = cast_ray(&reflect_orig, &reflect_dir, scene, depth + 1, config);
     let refract_color = cast_ray(&refract_orig, &refract_dir, scene, depth + 1, config);
@@ -107,30 +106,26 @@ pub fn cast_ray(
                     light.radius * phi.sin() * theta.sin(),
                     light.radius * phi.cos(),
                 );
-                light.position.add_ref(&offset)
+                light.position + offset
             } else {
                 light.position
             };
 
-            let light_dir = light_pos.subtract(&point).normalize();
-            let light_distance = light_pos.subtract(&point).norm();
-
-            let shadow_orig = if light_dir.dot(&n) < 0.0 {
-                point.subtract(&n.multiply_scalar(1e-3))
-            } else {
-                point.add_ref(&n.multiply_scalar(1e-3))
-            };
+            let to_light = light_pos - point;
+            let light_dir = to_light.normalize();
+            let light_distance = to_light.length();
+            let shadow_orig = offset_origin(point, n, light_dir);
 
             let in_shadow = scene
                 .bvh
                 .intersect(&shadow_orig, &light_dir, scene.shapes)
-                .is_some_and(|sh| sh.point.subtract(&shadow_orig).norm() < light_distance);
+                .is_some_and(|sh| (sh.point - shadow_orig).length() < light_distance);
 
             if !in_shadow {
                 diff_accum += light.intensity * f32::max(0.0, light_dir.dot(&n));
                 spec_accum += light.intensity
                     * f32::powf(
-                        f32::max(0.0, -reflect(&light_dir.negate(), &n).dot(dir)),
+                        f32::max(0.0, -reflect(&(-light_dir), &n).dot(dir)),
                         material.specular_exponent,
                     );
             }
@@ -149,12 +144,8 @@ pub fn cast_ray(
         (material.albedo[2], 0.0)
     };
 
-    material
-        .diffuse_color
-        .multiply_scalar(diffuse_light_intensity * material.albedo[0])
-        .add_ref(
-            &Vec3f(1.0, 1.0, 1.0).multiply_scalar(specular_light_intensity * material.albedo[1]),
-        )
-        .add_ref(&reflect_color.multiply_scalar(reflect_weight))
-        .add_ref(&refract_color.multiply_scalar(refract_weight))
+    material.diffuse_color * (diffuse_light_intensity * material.albedo[0])
+        + Vec3f(1.0, 1.0, 1.0) * (specular_light_intensity * material.albedo[1])
+        + reflect_color * reflect_weight
+        + refract_color * refract_weight
 }
