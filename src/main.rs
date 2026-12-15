@@ -81,52 +81,32 @@ struct RenderParams<'a> {
 
 fn render(params: RenderParams<'_>) -> Vec<Vec3f> {
     let aspect = params.width as f32 / params.height as f32;
+    let trace_sample = |i: u32, j: u32, jx: f32, jy: f32| {
+        let x =
+            (2.0 * (i as f32 + jx) / params.width as f32 - 1.0) * params.camera.tan_fov * aspect;
+        let y = -(2.0 * (j as f32 + jy) / params.height as f32 - 1.0) * params.camera.tan_fov;
+        let dir =
+            (params.camera.right * x + params.camera.up * y + params.camera.forward).normalize();
+        cast_ray(&params.camera.pos, &dir, &params.scene, 0, params.trace)
+    };
 
     (0..params.height)
         .into_par_iter()
         .flat_map(|j| {
             let row: Vec<Vec3f> = (0..params.width)
                 .map(|i| {
-                    let mut color = Vec3f(0.0, 0.0, 0.0);
-
                     if params.samples <= 1 {
-                        let x = (2.0 * (i as f32 + 0.5) / params.width as f32 - 1.0)
-                            * params.camera.tan_fov
-                            * aspect;
-                        let y = -(2.0 * (j as f32 + 0.5) / params.height as f32 - 1.0)
-                            * params.camera.tan_fov;
-                        let dir = (params.camera.right.multiply_scalar(x)
-                            + params.camera.up.multiply_scalar(y)
-                            + params.camera.forward)
-                            .normalize();
-                        color = cast_ray(&params.camera.pos, &dir, &params.scene, 0, params.trace);
+                        trace_sample(i, j, 0.5, 0.5)
                     } else {
                         let mut rng = rand::rng();
+                        let mut color = Vec3f(0.0, 0.0, 0.0);
                         for _ in 0..params.samples {
                             let jx: f32 = rng.random();
                             let jy: f32 = rng.random();
-                            let x = (2.0 * (i as f32 + jx) / params.width as f32 - 1.0)
-                                * params.camera.tan_fov
-                                * aspect;
-                            let y = -(2.0 * (j as f32 + jy) / params.height as f32 - 1.0)
-                                * params.camera.tan_fov;
-                            let dir = (params.camera.right.multiply_scalar(x)
-                                + params.camera.up.multiply_scalar(y)
-                                + params.camera.forward)
-                                .normalize();
-                            color = color
-                                + cast_ray(
-                                    &params.camera.pos,
-                                    &dir,
-                                    &params.scene,
-                                    0,
-                                    params.trace,
-                                );
+                            color = color + trace_sample(i, j, jx, jy);
                         }
-                        color = color.multiply_scalar(1.0 / params.samples as f32);
+                        color * (1.0 / params.samples as f32)
                     }
-
-                    color
                 })
                 .collect();
             params.progress.inc(1);
@@ -174,7 +154,7 @@ fn main() {
     let tan_fov = (fov_rad / 2.0).tan();
 
     let world_up = Vec3f(0.0, 1.0, 0.0);
-    let camera_forward = args.look_at.subtract(&args.camera_pos).normalize();
+    let camera_forward = (args.look_at - args.camera_pos).normalize();
     let camera_right = camera_forward.cross(&world_up).normalize();
     let camera_up = camera_right.cross(&camera_forward);
 
